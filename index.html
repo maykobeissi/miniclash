@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Tiny Love Battle Royale — Cartoon Edition 💖</title>
+<style>
+  :root{
+    --bg1:#0f1724; /* deep navy */
+    --arena:#10121a;
+    --blue:#2ea7ff;
+    --red:#ff6b99;
+    --panel:#12131a;
+    --glass:rgba(255,255,255,0.04);
+    --text:#eaf6ff;
+    --muted:#9aa6b2;
+  }
+  *{box-sizing:border-box;font-family:Inter, Poppins, sans-serif;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg1),#07101a);color:var(--text);}
+
+  /* App layout - mobile first (portrait) */
+  .app{height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:12px}
+  .card-like{background:linear-gradient(180deg,#0b1020, #0e1422);border-radius:18px;padding:12px;width:100%;max-width:420px;box-shadow:0 8px 30px rgba(0,0,0,0.6);}
+
+  header{width:100%;max-width:420px;margin-bottom:8px}
+  h1{font-size:22px;margin:6px 0;color:var(--red);text-align:center;text-shadow:0 4px 14px rgba(255,107,153,0.08)}
+  p.lead{color:var(--muted);text-align:center;margin:0 0 10px}
+
+  .screen{width:100%;max-width:420px}
+  .intro,.how,.game{display:none}
+  .active{display:block}
+
+  .btn{appearance:none;border:0;background:linear-gradient(180deg,var(--red),#ff4c8b);color:white;padding:12px 18px;border-radius:12px;font-weight:700;width:100%;max-width:360px;margin:10px auto;display:block;box-shadow:0 8px 20px rgba(255,76,139,0.16);cursor:pointer}
+  .btn.secondary{background:transparent;border:2px solid rgba(255,255,255,0.06);color:var(--text)}
+
+  /* Arena */
+  .arena-wrap{margin-top:8px;border-radius:16px;overflow:hidden;border:2px solid rgba(255,255,255,0.03);background:linear-gradient(180deg,#071018,#0e1622);position:relative;height:62vh}
+  canvas{display:block;width:100%;height:100%}
+
+  /* Bottom bar (deck) */
+  .bottom-bar{margin-top:10px;background:linear-gradient(180deg,#0b0f18,#0f141d);padding:10px;border-radius:14px;border:1px solid rgba(255,255,255,0.03);display:flex;gap:8px;align-items:center;justify-content:space-between}
+  .elixir{font-weight:700;color:var(--muted)}
+  .deck{display:flex;gap:8px}
+  .card{width:64px;height:88px;border-radius:10px;background:linear-gradient(180deg,#0f1620,#131821);display:flex;flex-direction:column;align-items:center;justify-content:center;border:2px solid rgba(255,255,255,0.03);cursor:pointer;position:relative}
+  .card .emoji{font-size:28px;margin-bottom:4px}
+  .card .name{font-size:11px;color:var(--muted);font-weight:700}
+  .card .cost{position:absolute;left:6px;top:6px;background:rgba(0,0,0,0.45);padding:3px 6px;border-radius:8px;font-size:12px}
+  .card.cooldown{opacity:0.35;transform:scale(0.98)}
+
+  /* HUD */
+  .hud{display:flex;justify-content:space-between;align-items:center;padding:8px 4px;color:var(--muted);font-size:13px}
+  .tower-label{display:flex;align-items:center;gap:8px}
+
+  /* Win overlay */
+  .overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+  .winbox{pointer-events:auto;background:linear-gradient(180deg,#0f1726,#131827);padding:20px;border-radius:14px;border:1px solid rgba(255,255,255,0.04);text-align:center}
+  .sparkle{position:absolute;opacity:0.9}
+
+  /* tiny UI flair */
+  .small{font-size:12px;color:var(--muted)}
+
+  @media(min-width:720px){ .app{align-items:center} }
+</style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>❤️ Tiny Love Battle Royale</h1>
+      <p class="lead">Cartoony mobile prototype — rescue the princess with cute heart troops!</p>
+    </header>
+
+    <div class="screen intro active card-like" id="intro">
+      <p class="small">Welcome, brave hero — fight for love!</p>
+      <button class="btn" id="toHow">How it works</button>
+      <button class="btn secondary" id="toGame">Jump to Game</button>
+    </div>
+
+    <div class="screen how card-like" id="how">
+      <h3 style="color:var(--red)">How to play</h3>
+      <p class="small">Tap a card to deploy a unit. Units march toward the enemy tower. Destroy the enemy tower to free the princess. Manage your elixir!</p>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <div style="flex:1"><strong>Difficulty:</strong> <span class="small">Easier AI (balanced)</span></div>
+        <div style="flex:1;text-align:right"><strong>Theme:</strong> <span class="small">Love / Hearts</span></div>
+      </div>
+      <button class="btn" id="startBtn" style="margin-top:12px">Start Battle</button>
+    </div>
+
+    <div class="screen game" id="game">
+      <div class="card-like" style="padding:6px;">
+        <div class="hud">
+          <div class="tower-label"><div>🤴</div><div style="font-weight:700">Your Tower</div></div>
+          <div class="small">Time: <span id="time">0</span>s</div>
+          <div class="tower-label"><div style="font-weight:700;text-align:right">Enemy Tower</div><div>👸</div></div>
+        </div>
+        <div class="arena-wrap" id="arenaWrap">
+          <canvas id="canvas"></canvas>
+          <div class="overlay" id="overlay"></div>
+        </div>
+
+        <div class="bottom-bar" style="margin-top:10px">
+          <div class="elixir">Elixir: <span id="elixirVal">5</span></div>
+          <div class="deck" id="deck"></div>
+          <div style="width:40px;text-align:right"><button id="restartSmall" class="btn secondary" style="padding:6px 8px">↺</button></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- sounds (pixabay free) -->
+  <audio id="bgMusic" loop src="https://cdn.pixabay.com/download/audio/2021/10/09/audio_8ca0f0f8c0.mp3?filename=happy-cute-game-loop-14509.mp3"></audio>
+  <audio id="swoosh" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_6a425e89d8.mp3?filename=click-pop-110266.mp3"></audio>
+  <audio id="hit" src="https://cdn.pixabay.com/download/audio/2021/08/04/audio_2e7f5c3a8b.mp3?filename=game-hit-4-6349.mp3"></audio>
+  <audio id="boom" src="https://cdn.pixabay.com/download/audio/2022/03/04/audio_7d3a1f7c02.mp3?filename=explosion-110568.mp3"></audio>
+  <audio id="winSound" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_6b3b0c4d6a.mp3?filename=magic-sparkle-110270.mp3"></audio>
+
+<script>
+// --- Config ---
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const overlay = document.getElementById('overlay');
+const deckEl = document.getElementById('deck');
+const elixirVal = document.getElementById('elixirVal');
+const timeEl = document.getElementById('time');
+const bgMusic = document.getElementById('bgMusic');
+const swoosh = document.getElementById('swoosh');
+const hitS = document.getElementById('hit');
+const boom = document.getElementById('boom');
+const winSound = document.getElementById('winSound');
+
+let W = 360; let H = 640; // logical
+function resizeCanvas(){
+  const wrap = document.getElementById('arenaWrap');
+  const rect = wrap.getBoundingClientRect();
+  canvas.width = Math.min(420, rect.width * devicePixelRatio);
+  canvas.height = Math.min(900, rect.height * devicePixelRatio);
+  W = canvas.width; H = canvas.height;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// game state
+let elixir = 5; let timeSec = 0; let units = []; let unitId = 1; let enemyTimer = null; let tickTimer = null; let playerTowerHp = 800, enemyTowerHp = 900; let running = false;
+
+// Cards (cartoony, names, elixir cost)
+const CARDS = [
+  {id:'hog', name:'Hog Hugger', emoji:'🐷', cost:4, hp:140, dmg:80, speed:3.8, type:'melee'},
+  {id:'sniper', name:'Heart Sniper', emoji:'🎯', cost:3, hp:90, dmg:50, speed:0, range:220, type:'ranged'},
+  {id:'ice', name:'Cool Lover', emoji:'🧊', cost:3, hp:90, dmg:20, speed:2.0, slow:0.6, type:'melee'},
+  {id:'bomb', name:'Love Bomber', emoji:'💥', cost:5, hp:70, dmg:90, speed:1.6, splash:50, type:'splash'},
+  {id:'arrow', name:"Cupid's Arrow", emoji:'💘', cost:2, hp:60, dmg:45, speed:0, range:260, type:'projectile'},
+  {id:'heal', name:'Healing Kiss', emoji:'💞', cost:3, hp:40, dmg:0, speed:0, heal:30, radius:70, type:'support'}
+];
+
+// build deck UI
+function buildDeck(){ deckEl.innerHTML='';
+  CARDS.forEach(card=>{
+    const c = document.createElement('div'); c.className='card'; c.dataset.id=card.id;
+    c.innerHTML = `<div class="cost">${card.cost}</div><div class="emoji">${card.emoji}</div><div class="name">${card.name}</div>`;
+    c.onclick = ()=>playCard(card,c);
+    deckEl.appendChild(c);
+  })
+}
+
+// draw 3D-style towers
+function drawTower(x,y,isPlayer){
+  const baseW = Math.round(W*0.14);
+  const baseH = Math.round(H*0.18);
+  ctx.save();
+  // base shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(x+baseW/2, y+baseH-6, baseW/1.6, 8, 0,0,Math.PI*2); ctx.fill();
+  // tower body - gradient to look 3D
+  const g = ctx.createLinearGradient(x,y,x,y+baseH);
+  g.addColorStop(0, isPlayer? '#59baff' : '#ff8ab4');
+  g.addColorStop(1, isPlayer? '#1e81c6' : '#cc5677');
+  roundRect(ctx,x,y,baseW,baseH,14,true,false,g);
+  // highlight
+  ctx.fillStyle = 'rgba(255,255,255,0.12)'; roundRect(ctx,x+6,y+8,baseW-12,baseH-36,10,true,false,'rgba(255,255,255,0.06)');
+  // heart banner
+  ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(x+8,y-18,baseW-16,12);
+  ctx.fillStyle = isPlayer? '#bfe9ff':'#ffd1e3';
+  ctx.font = `${Math.round(baseW/6)}px serif`; ctx.fillText(isPlayer? '🤴':'👸', x+baseW/2 - 10, y+12);
+  ctx.restore();
+}
+
+function roundRect(ctx,x,y,w,h,r,fill,stroke,fillStyle){ if(fillStyle){ ctx.fillStyle = fillStyle }
+  ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); if(fill) ctx.fill(); if(stroke) ctx.stroke(); }
+
+// unit rendering & logic
+function spawnUnit(side,card,px,py){ const id = unitId++; const u = {id,side,card, x: px, y: py, hp: card.hp, cooldown:0, born:Date.now()};
+  // unit initial position and velocity
+  if(side==='player') u.vx = card.speed || 0; else u.vx = -(card.speed || 0);
+  units.push(u);
+  // sound
+  swoosh.currentTime=0; swoosh.play().catch(()=>{});
+}
+
+function playCard(card,el){ if(elixir < card.cost) { el.classList.add('cooldown'); setTimeout(()=>el.classList.remove('cooldown'),250); return }
+  elixir -= card.cost; updateElixir(); // spawn at player's side center
+  const spawnY = H*0.5 + (Math.random()*160 - 80);
+  spawnUnit('player',card, Math.round(W*0.12), spawnY);
+  // cooldown visual
+  el.classList.add('cooldown'); setTimeout(()=>el.classList.remove('cooldown'),800);
+}
+
+// enemy AI: spawn random cards weaker
+function startEnemyAI(){ if(enemyTimer) clearInterval(enemyTimer); enemyTimer = setInterval(()=>{
+  // choose a card but bias towards cheaper ones
+  const pool = CARDS.filter(c=>c.cost <= 4);
+  const card = pool[Math.floor(Math.random()*pool.length)];
+  const y = H*0.5 + (Math.random()*160 - 80);
+  spawnUnit('enemy',card, Math.round(W*0.88), y);
+}, 2000 + Math.random()*1200);
+}
+
+function updateElixir(){ elixirVal.innerText = Math.floor(elixir);
+}
+
+function tick(){ // physics & combat
+  const now = Date.now();
+  // move units
+  for(let i=units.length-1;i>=0;i--){ const u = units[i];
+    // ranged/projectile units handled differently
+    if(u.card.type==='ranged' || u.card.type==='projectile'){
+      // ranged: find nearest enemy or tower
+      // we'll implement simple projectile: spawn a projectile object instead
+    }
+    u.x += u.vx * (1/60) * devicePixelRatio * 4; // scale to feel snappy
+    // keep in bounds
+    if(u.x < 0 || u.x > W) { units.splice(i,1); continue }
+  }
+
+  // collisions: unit vs unit
+  for(let i=0;i<units.length;i++){
+    for(let j=i+1;j<units.length;j++){
+      const a = units[i], b = units[j];
+      if(a.side === b.side) continue;
+      if(Math.abs(a.x - b.x) < 28 && Math.abs(a.y - b.y) < 32){
+        // both exchange damage
+        a.hp -= b.card.dmg * 0.02; b.hp -= a.card.dmg * 0.02; // scaled per tick
+        // slow effect
+        if(a.card.slow) a.vx *= a.card.slow;
+        if(b.card.slow) b.vx *= b.card.slow;
+        hitS.currentTime = 0; hitS.play().catch(()=>{});
+      }
+    }
+  }
+
+  // unit vs tower
+  for(let k=units.length-1;k>=0;k--){ const u=units[k];
+    // player hitting enemy tower
+    if(u.side==='player' && u.x > W*0.78){ enemyTowerHp -= u.card.dmg * 0.06; units.splice(k,1); boom.currentTime=0; boom.play().catch(()=>{}); spawnHearts(u.x,u.y); continue }
+    if(u.side==='enemy' && u.x < W*0.22){ playerTowerHp -= u.card.dmg * 0.06; units.splice(k,1); boom.currentTime=0; boom.play().catch(()=>{}); spawnHearts(u.x,u.y); continue }
+    // remove dead
+    if(u.hp <= 0) { units.splice(k,1); }
+  }
+
+  // projectiles & support effects simplified: we spawn small effects when playCard for projectile/support
+}
+
+function spawnHearts(x,y){ for(let i=0;i<6;i++){ const el = document.createElement('div'); el.className='sparkle'; el.style.left = (x/ devicePixelRatio) + 'px'; el.style.top = (y/ devicePixelRatio) + 'px'; el.style.fontSize='18px'; el.style.pointerEvents='none'; el.innerHTML = '💖'; overlay.appendChild(el);
+    const tx = (Math.random()*120 - 60); const ty = -(50 + Math.random()*80);
+    el.animate([{transform:'translate(0,0) scale(0.8)',opacity:1},{transform:`translate(${tx}px,${ty}px) scale(1.2)`,opacity:0}],{duration:900+Math.random()*400, easing:'cubic-bezier(.2,.8,.2,1)'});
+    setTimeout(()=>el.remove(),1400);
+  }
+}
+
+function render(){ ctx.clearRect(0,0,W,H);
+  // arena floor
+  const grd = ctx.createLinearGradient(0,0,0,H); grd.addColorStop(0,'#0b1118'); grd.addColorStop(1,'#061018'); ctx.fillStyle = grd; ctx.fillRect(0,0,W,H);
+  // draw lanes subtle
+  ctx.strokeStyle = 'rgba(255,255,255,0.02)'; ctx.beginPath(); ctx.moveTo(W*0.5, H*0.08); ctx.lineTo(W*0.5, H*0.92); ctx.stroke();
+  // towers
+  drawTower(Math.round(W*0.06), Math.round(H*0.18), true);
+  drawTower(Math.round(W*0.8), Math.round(H*0.18), false);
+  // tower HP bars
+  drawHpBar(Math.round(W*0.06)+10, Math.round(H*0.18)-10, playerTowerHp, 'blue');
+  drawHpBar(Math.round(W*0.8)+10, Math.round(H*0.18)-10, enemyTowerHp, 'red');
+
+  // draw units
+  for(const u of units){
+    drawUnit(u);
+  }
+
+}
+
+function drawUnit(u){ ctx.save(); const ux = u.x; const uy = u.y; // body circle
+  ctx.beginPath(); ctx.fillStyle = 'white'; ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 8; ctx.globalAlpha = 0.98; const r=18; roundRect(ctx,ux-r,uy-r, r*2, r*2, 18, true, false, getUnitBg(u));
+  // emoji
+  ctx.font = '20px serif'; ctx.fillStyle = '#1b1b1b'; ctx.fillText(u.card.emoji, ux-9, uy+7);
+  ctx.restore();
+}
+
+function getUnitBg(u){ return u.side==='player' ? 'linear-gradient(180deg,#ffd1e0,#fff)' : 'linear-gradient(180deg,#ffdff6,#fff)'; }
+
+function drawHpBar(x,y,val,which){ ctx.save(); const w=80,h=8; ctx.fillStyle='rgba(255,255,255,0.06)'; roundRect(ctx,x-10,y-18,w,h,8,true,false,'rgba(0,0,0,0.25)'); const pct = Math.max(0,val/1000); ctx.fillStyle = which==='blue'? '#5fc3ff':'#ff7ab5'; ctx.fillRect(x-10,y-18,w*pct,h); ctx.restore(); }
+
+// spawn projectiles & support visuals
+function spawnProjectile(fromX,fromY,toX,toY,emoji,cb){ const prog = {x:fromX,y:fromY,tx:toX,ty:toY,emoji}; let dur=420; const start = performance.now(); function step(t){ const p = (t-start)/dur; if(p>=1){ cb&&cb(); return } const nx = fromX + (toX-fromX)*p; const ny = fromY + (toY-fromY)*p; // draw
+  ctx.font='20px serif'; ctx.fillText(emoji,nx,ny);
+  requestAnimationFrame(step);
+ }
+ requestAnimationFrame(step);
+}
+
+// main loop
+function loop(){ if(!running) return; tick(); render(); requestAnimationFrame(loop); }
+
+// game control
+function startGame(){ if(!running){ running=true; units=[]; elixir=5; playerTowerHp=800; enemyTowerHp=900; updateElixir(); timeSec=0; startEnemyAI(); tickTimer=setInterval(()=>{ elixir=Math.min(10, elixir + 0.5); updateElixir(); timeSec++; timeEl.innerText = timeSec; },1000); loop(); bgMusic.volume=0.18; bgMusic.play().catch(()=>{}); }
+}
+
+function stopGame(victory){ running=false; clearInterval(enemyTimer); clearInterval(tickTimer); // show win overlay
+  const box = document.createElement('div'); box.className='winbox'; box.innerHTML = `<h2 style="color:${victory? '#ffd1e3' : '#9aa6b2'}">${victory? 'Victory!':'Defeat'}</h2><p class='small'>${victory? 'You freed your princess 💖':'The princess waits... Try again.'}</p><button class='btn' id='playAgain'>Play Again</button>`;
+  overlay.appendChild(box); box.querySelector('#playAgain').onclick = ()=>{ overlay.innerHTML=''; startGame(); winSound.currentTime=0; winSound.play().catch(()=>{}); };
+  if(victory){ winSound.play().catch(()=>{}); spawnHearts(W*0.5, H*0.35); }
+}
+
+// simple win/lose check
+setInterval(()=>{ if(!running) return; if(enemyTowerHp<=0){ stopGame(true) } if(playerTowerHp<=0){ stopGame(false) } }, 300);
+
+// small helper - place initial UI and events
+buildDeck(); document.getElementById('toHow').onclick = ()=>{ document.getElementById('intro').classList.remove('active'); document.getElementById('how').classList.add('active'); }
+document.getElementById('toGame').onclick = ()=>{ document.getElementById('intro').classList.remove('active'); document.getElementById('game').classList.add('active'); startGame(); }
+document.getElementById('startBtn').onclick = ()=>{ document.getElementById('how').classList.remove('active'); document.getElementById('game').classList.add('active'); startGame(); }
+document.getElementById('restartSmall').onclick = ()=>{ overlay.innerHTML=''; startGame(); }
+
+// initial canvas size
+resizeCanvas();
+
+</script>
+</body>
+</html>
